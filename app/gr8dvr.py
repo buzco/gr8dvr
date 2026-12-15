@@ -340,6 +340,7 @@ class ClipTab:
         self.quality = tk.StringVar(value=st.get('quality', 'High'))
         self.deint = tk.BooleanVar(value=True)
         self.use_looks = tk.BooleanVar(value=st.get('looks', True))
+        self.glitch = tk.BooleanVar(value=st.get('glitch', False))
         self.overscan = tk.BooleanVar(value=True)
         self.keep576 = tk.BooleanVar(value=False)
         self.heading = tk.StringVar(value='Looking for your card…')
@@ -350,7 +351,7 @@ class ClipTab:
         self.dest = tk.StringVar()
         self._dest_update()
         self._build(page)
-        for v in (self.fmt, self.quality, self.deint, self.use_looks, self.overscan):
+        for v in (self.fmt, self.quality, self.deint, self.use_looks, self.glitch, self.overscan):
             v.trace_add('write', lambda *_: (self._explain(), self._remember()))
         page.after(400, self.rescan)
         page.after(3000, self._watch_drives)
@@ -421,8 +422,12 @@ class ClipTab:
             for text, var, tip in (
                     ('Apply the looks picked on the DVR', self.use_looks,
                      'GR8DVR firmware stamps the look number (0-8) into every frame. ON = the import applies '
-                     'the matching colour look, also when you switched looks mid-recording. OFF = untouched '
+                     'the matching look or effect, also when you switched looks mid-recording. OFF = untouched '
                      'colours.'),
+                    ('Sound Glitch', self.glitch,
+                     'The picture tears in time with the clip\'s own sound: sudden sounds (a clap, a knock, a '
+                     'shout, a bass hit) split the colours apart, the strongest ones make the picture slip like '
+                     'a VHS losing hold. Steady sound stays clean, even loud. Works on top of any look.'),
                     ('Hide edge noise (recommended)', self.overscan,
                      'Trims the noisy analog edges a TV would hide, then scales back to full 4:3 PAL.'),
                     ('Also save an untouched 576i master', self.keep576,
@@ -452,12 +457,14 @@ class ClipTab:
             r.pack(fill='x', pady=(3, 0))
             w.Check(r, 'Mini DVR: apply looks', self.use_looks).pack(side='left')
             w.Check(r, 'hide edges', self.overscan).pack(side='left', padx=(6, 0))
+            w.Check(r, 'sound glitch', self.glitch).pack(side='left', padx=(6, 0))
             w.Help(r, 'Mini DVR clips (marked ▶ Mini DVR) are recognised by themselves and always come out as '
                       'smooth MP4: both half-pictures woven together, real speed, sound in sync.\n\n'
                       'Apply looks: GR8DVR firmware stamps the look number (0-8) into every frame - ON applies '
-                      'the matching colour look, also when you switched mid-recording. OFF = original colours.'
+                      'the matching look or effect, also when you switched mid-recording. OFF = original colours.'
                       '\n\nHide edges: trims the noisy analog edges a TV would hide, then scales back to full '
-                      '4:3.').pack(side='right')
+                      '4:3.\n\nSound glitch: the picture tears on sudden sounds in the clip (a clap, a knock, a '
+                      'bass hit), on top of any look.').pack(side='right')
         g = w.group(row, 'Exact conversion settings for the selected clip')
         g.pack(side='left', fill='both', expand=True)
         eb = w.Bevel(g, 'sunken', bg=FIELD)
@@ -520,7 +527,7 @@ class ClipTab:
     def _remember(self):
         library.save_settings(**{f'{self.kind}_base': self.base.get(), f'{self.kind}_extra': self.extra,
                                  'fmt': self.fmt.get(), 'quality': self.quality.get(),
-                                 'looks': self.use_looks.get()})
+                                 'looks': self.use_looks.get(), 'glitch': self.glitch.get()})
 
     def _dest_update(self):
         self.dest.set(library.dated_dir(self.base.get()) + os.sep)
@@ -839,6 +846,7 @@ class ClipTab:
                        f"{sm + ' smooth' if looks.fps_mode(st) else ci + ' cinematic'} "
                        f"(as recorded) · {'TV-style edge crop' if self.overscan.get() else 'full frame'} → "
                        f"{ow}×{oh} 4:3\nLooks: {used if self.use_looks.get() else 'off (original colours)'}"
+                       f"{' · Sound Glitch on' if self.glitch.get() else ''}"
                        f"{' · ' + ROT_NAMES[r['rotate']] if r['rotate'] != '0°' else ''}\n"
                        f"H.264 CRF 16, AAC 192 kbit/s 48 kHz, MP4\nSaved as: {name}_"
                        f"{'GR8DVR' if self.use_looks.get() else 'original'}.mp4")
@@ -940,7 +948,8 @@ class ClipTab:
         self.helix.progress = 0
         out = library.dated_dir(self.base.get())
         opts = dict(fmt=self.fmt.get(), quality=self.quality.get(), deint=self.deint.get(),
-                    looks=self.use_looks.get(), overscan=self.overscan.get(), keep=self.keep576.get())
+                    looks=self.use_looks.get(), glitch=self.glitch.get(), overscan=self.overscan.get(),
+                    keep=self.keep576.get())
         threading.Thread(target=self._run, args=(jobs, out, opts), daemon=True).start()
 
     def cancel(self):
@@ -981,7 +990,7 @@ class ClipTab:
                                                     out_name=self._free(out, stem, '_GR8DVR.mp4' if o.get('looks', True)
                                                                         else '_original.mp4'),
                                                     log=lambda m: prog(0.85) if 'grading' in m else None,
-                                                    rotate=r['rotate'])
+                                                    rotate=r['rotate'], glitch=o.get('glitch', False))
                     finally:
                         sys.stdout = sys.__stdout__
                 else:

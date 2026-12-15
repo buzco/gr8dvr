@@ -33,11 +33,21 @@ GR8DVR is new and not code-signed. **Windows:** "unrecognised app" → More info
 - Run from source on any OS: `pip install numpy`, install ffmpeg, then `python app/gr8dvr.py`.
 
 ## Looks
-0 None · 1 Black Fix · 2 Soft Cinema · 3 Dusk Split · 4 Teal & Orange · 5 Thermal · 6 Viridis · 7 Turbo · 8 Aerochrome IR
+0 None · 1 Black Fix · 2 Thermal · 3 Viridis · 4 Turbo · 5 Aerochrome IR · 6 Light Trails · 7 Trichrome · 8 Halation
+
+Slots 6-8 react to what is in front of the lens: **Light Trails** (bright lights leave comet tails when things move),
+**Trichrome** (red, green and blue taken a moment apart: movement splits into rainbow ghosts), **Halation** (film glow
+around bright light).
+
+**Sound Glitch** is a switch in the app, on top of any look: sudden sounds in the clip (a clap, a knock, a bass hit)
+tear the picture apart; the strongest make it slip like a VHS losing hold.
+
+1.2 changed the slots: clips filmed with 1.0 on looks 2-8 now import with the 1.2 look in the same slot. No re-flash
+is needed for 1.2: the looks are applied by the app.
 
 ## Credits & licences
 - Built on **[open-minidvr-50i](https://github.com/eonflux7/open-minidvr-50i)** by eonflux7 (MIT): 50i capture,
-  RAM boot, poke hook, audio clock, `weave.py` (included unchanged in `app/gr8core/weave.py`).
+  RAM boot, poke hook, audio clock, `weave.py` (in `app/gr8core/weave.py`; GR8DVR 1.2 changes how it detects field order, see the file).
 - The builds bundle **FFmpeg** as separate executables (GPL; Windows build by BtbN, macOS static build from
   ffmpeg.martin-riedl.de; source: https://ffmpeg.org).
 - GR8DVR code: MIT. Eachine's original firmware is included unmodified for convenience; all rights belong to

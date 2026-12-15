@@ -21,7 +21,8 @@ def weave_args(bob=True):
                               parity='auto', pause=False, files=[])
 
 
-def import_clip(src, dst_dir, use_looks=True, overscan=True, keep_576i=False, log=print, out_name=None, rotate='0°'):
+def import_clip(src, dst_dir, use_looks=True, overscan=True, keep_576i=False, log=print, out_name=None, rotate='0°',
+                glitch=False):
     """Returns the list of files written. out_name = file name without extension."""
     name = os.path.splitext(os.path.basename(src))[0]
     stem = out_name or name
@@ -48,17 +49,29 @@ def import_clip(src, dst_dir, use_looks=True, overscan=True, keep_576i=False, lo
             lines = probe(mid).get('height') or 576
         except Exception:                                    # noqa: BLE001
             lines = 576
+        fps = (60 if lines <= 480 else 50) if p50 else (30 if lines <= 480 else 25)
         graph = looks.filter_graph(segs, overscan, use_looks, pre='' if p50 else 'bwdif=mode=send_frame',
-                                   lines=lines)
+                                   lines=lines, fps=fps)
         from .convert import ROTATIONS
         vout = '[v]'
+        if glitch:
+            from . import glitch as gl
+            cmd = gl.script(gl.onsets(mid, fps, run=procs.run), fps)
+            if cmd:
+                with open(os.path.join(tmpdir, 'glitch.cmd'), 'w') as f:
+                    f.write(cmd)
+                graph += f';[v]{gl.FILTER}[vg]'
+                vout = '[vg]'
+                log(f'{name}: sound glitch on {cmd.count(chr(10)) + 1} frames')
+            else:
+                log(f'{name}: sound glitch - no sudden sounds in this clip')
         if ROTATIONS.get(rotate):
-            graph += f';[v]{ROTATIONS[rotate]}[vr]'
+            graph += f';{vout}{ROTATIONS[rotate]}[vr]'
             vout = '[vr]'
         procs.run(['ffmpeg', '-v', 'error', '-y', '-i', mid, '-filter_complex', graph, '-map', vout, '-map', '0:a?',
                         '-c:v', 'libx264', '-crf', '16', '-preset', 'slow', '-pix_fmt', 'yuv420p',
                         '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', out],
-                       check=True)
+                       check=True, cwd=tmpdir)
         return [out] + ([master] if keep_576i else [])
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
